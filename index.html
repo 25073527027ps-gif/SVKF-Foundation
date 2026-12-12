@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SVKF | Sharda Virendra Kanyadan Foundation</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Mulish:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--m:#5b0f1f;--g:#d4a84b;--bg:#fbf8f0;--c:#fff;--t:#26131a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.65 Mulish,sans-serif}
+h1,h2,h3{font-family:'Cormorant Garamond',serif;line-height:1.15;margin:.3em 0;color:var(--m)}h1{font-size:clamp(36px,7vw,68px)}h2{font-size:34px;margin-top:40px}h3{font-size:24px}
+header{position:sticky;top:0;background:var(--m);padding:12px 5vw;display:flex;flex-wrap:wrap;gap:14px;align-items:center;border-bottom:3px solid var(--g);z-index:2}
+header b{font:700 26px 'Cormorant Garamond',serif;color:var(--g);margin-right:auto}
+nav a{color:#fbf8f0;text-decoration:none;margin-right:14px}nav a.on{color:var(--g);border-bottom:2px solid}
+.hero{background:radial-gradient(ellipse at top,#8a1c33,#3d0914);padding:72px 5vw;text-align:center;border-bottom:8px double var(--g)}.hero h1{color:#f4dca4}.hero p{color:#fbf8f0}
+main{max-width:1000px;margin:auto;padding:20px 5vw 50px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.card{background:var(--c);border:1px solid #e8d9b0;border-top:4px solid var(--g);border-radius:4px 4px 18px 18px;padding:18px 22px;margin-bottom:16px;box-shadow:0 10px 28px #5b0f1f14;overflow-wrap:anywhere}
+.num{font:700 42px 'Cormorant Garamond',serif;color:var(--m)}
+input,select{display:block;width:100%;padding:11px;margin:4px 0 12px;border:1px solid #d9c691;border-radius:6px;font:inherit}input[type=checkbox]{display:inline;width:auto}
+button,.btn{background:var(--g);color:#3d0914;border:0;border-radius:30px;padding:11px 24px;font:700 15px Mulish,sans-serif;cursor:pointer;text-decoration:none;display:inline-block;margin:4px}
+:focus-visible{outline:3px solid #2563eb}
+footer{background:var(--m);color:#f4dca4;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<header><b>SVKF</b><nav id="nav"></nav></header>
+<div id="app"></div>
+<footer>Sharda Virendra Kanyadan Foundation<br>Service · Dignity · Support</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://jrxrskfuonzyuzdhmuul.supabase.co','sb_publishable_happhOzg0zbdx5YMjYuLBA_ww4SoiUM');
+let user=null,admin=false,note='';
+const names={home:'Home',donate:'Donate',donor:'Donor',apply:'Beneficiary',volunteer:'Volunteer',admin:'Admin',login:'Account'};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rs=n=>'₹'+Number(n).toLocaleString('en-IN');
+const card=(h,b)=>`<div class="card"><h3>${h}</h3>${b}</div>`;
+const inp=(n,l,type='text',x='required')=>`<label>${l}<input name="${n}" type="${type}" ${x}></label>`;
+const form=(f,fields,btn)=>`<form class="card" data-f="${f}">${fields}<button>${btn}</button></form>`;
+const mob=()=>inp('mobile','Mobile (10 digits)','tel','required pattern="[0-9]{10}"');
+const rows=async t=>{const {data,error}=await sb.from(t).select('*').order('id',{ascending:false});if(error)throw error;return data};
+const need=()=>card('Sign in required','<a class="btn" href="#login">Sign in or register</a>');
+
+const pages={
+async home(){const {data:s}=await sb.rpc('public_stats');return `<h2>Transparency</h2><div class="grid">${[[s?rs(s.raised):'—','Verified donations'],[s?.marriages??'—','Marriages supported'],[s?.applications??'—','Applications received']].map(([n,l])=>`<div class="card"><div class="num">${n}</div>${l}</div>`).join('')}</div>
+<h2>Our foundation</h2><div class="grid">${card('Our story','Dedicated to the memory of Veerendra Pandey and Sharda Devi.')}${card('Mission','To help families in need celebrate a daughter’s marriage with dignity.')}${card('Kanyadan scheme','Apply online, get your details checked, and track the decision.')}</div>
+<h2>Coming soon</h2><div class="grid">${['Android app','Online membership and ID card','Recurring and CSR donations','Event management','Digital certificates','Advanced analytics'].map(x=>card(x,'Planned feature.')).join('')}</div>`},
+donate:()=>!user?need():card('Record a pledge','Online payment is not connected yet. No money is charged.')+form('donate',inp('name','Name')+inp('amount','Amount (₹)','number','required min="1"')+'<label>Purpose<select name="purpose"><option>Kanyadan</option><option>General</option></select></label><label><input type="checkbox" name="anonymous"> Hide my name publicly</label><br>','Record pledge'),
+async donor(){if(!user)return need();const l=(await rows('donations')).filter(x=>x.user_id==user.id);return l.map(x=>card(rs(x.amount),`${esc(x.purpose)} · ${x.status}${x.status=='Verified'?`<br>Receipt SVKF-D${x.id}: ${esc(x.name)}`:''}`)).join('')||card('No donations yet','<a class="btn" href="#donate">Donate</a>')},
+async apply(){if(!user)return need();const l=(await rows('applications')).filter(x=>x.user_id==user.id);return l.map(x=>card('SVKF-A'+x.id,`${esc(x.bride)} · <b>${x.status}</b>`)).join('')+'<h2>New application</h2>'+form('apply',inp('applicant','Applicant name')+mob()+inp('bride','Bride’s name')+inp('family_size','Family members','number','required min="1"')+inp('annual_income','Annual family income (₹)','number','required min="0"')+inp('address','Address')+inp('marriage_date','Marriage date','date'),'Submit application')},
+async volunteer(){if(!user)return need();const v=(await rows('volunteers')).find(x=>x.user_id==user.id);return v?card('Volunteer ID SVKF-V'+v.id,esc(v.name)):form('volunteer',inp('name','Name')+mob()+inp('skills','How can you help?'),'Join as volunteer')},
+async admin(){if(!admin)return card('Admins only','Sign in with an admin account.');const [d,a,v]=await Promise.all(['donations','applications','volunteers'].map(rows));
+const b=(t,id,list)=>list.map(s=>`<button data-t="${t}" data-id="${id}" data-s="${s}">${s}</button>`).join('');
+return `<div class="grid">${card('Donations',d.length)}${card('Applications',a.length)}${card('Volunteers',v.length)}</div><h2>Donations</h2>${d.map(x=>card(rs(x.amount),`${esc(x.name)} · ${x.status}<br>${b('donations',x.id,['Verified','Rejected'])}`)).join('')}<h2>Applications</h2>${a.map(x=>card(esc(x.bride),`${esc(x.applicant)} · ${x.mobile} · ${rs(x.annual_income)}<br>${esc(x.address)} · ${x.marriage_date}<br>${x.status}<br>${b('applications',x.id,['Approved','Rejected','Completed'])}`)).join('')}`},
+login:()=>user?card('Signed in',esc(user.email)+'<br><button data-out>Sign out</button>'):form('login',inp('email','Email','email')+inp('password','Password (8+ characters)','password','required minlength="8"')+'<label><input type="checkbox" name="new"> I am new, create my account</label><br>','Continue')
+};
+async function draw(){const k=pages[location.hash.slice(1)]?location.hash.slice(1):'home';
+nav.innerHTML=Object.keys(names).filter(n=>n!='admin'||admin).map(n=>`<a href="#${n}" class="${n==k?'on':''}">${names[n]}</a>`).join('');
+let body;try{body=await pages[k]()}catch(e){body=card('Could not load','Check your connection and reload.')}
+app.innerHTML=(k=='home'?'<div class="hero"><h1>Every daughter deserves a dignified wedding</h1><p>Your support helps a family begin with confidence.</p><a class="btn" href="#donate">Donate</a><a class="btn" href="#apply">Apply for help</a></div>':'')+`<main>${note?`<div class="card" role="status">${esc(note)}</div>`:''}${k=='home'?'':`<h1>${names[k]}</h1>`}${body}</main>`}
+async function session(s){user=s?.user||null;admin=user?!!(await sb.rpc('is_admin')).data:false;draw()}
+sb.auth.onAuthStateChange((_,s)=>setTimeout(()=>session(s)));
+addEventListener('hashchange',()=>{note='';draw();scrollTo(0,0)});
+addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if('out' in b.dataset)await sb.auth.signOut();
+if(b.dataset.t){const {error}=await sb.from(b.dataset.t).update({status:b.dataset.s}).eq('id',b.dataset.id);note=error?error.message:'Updated.';draw()}});
+addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dataset.f,v=Object.fromEntries(new FormData(e.target));let r;
+if(f=='login'){const c={email:v.email,password:v.password};r=v.new?await sb.auth.signUp({...c,options:{emailRedirectTo:location.origin}}):await sb.auth.signInWithPassword(c);note=r.error?r.error.message:v.new?'Check your email to confirm your account, then sign in.':'Signed in.'}
+else{if(f=='donate')v.anonymous=!!v.anonymous;r=await sb.from({donate:'donations',apply:'applications',volunteer:'volunteers'}[f]).insert(v);note=r.error?r.error.message:'Saved successfully.'}
+draw();scrollTo(0,0)});
+</script>
+</body>
+</html>
